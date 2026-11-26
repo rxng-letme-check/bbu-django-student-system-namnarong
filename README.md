@@ -75,7 +75,7 @@ python manage.py runserver
 
 ## Deploying to Vercel
 
-This project includes a Vercel Python function at `api/index.py`, deployment settings in `vercel.json`, and `.python-version` to pin Vercel to Python 3.11.9.
+This project includes a Vercel Python function at `api/index.py`, deployment settings in `vercel.json`, and `.python-version` to select Python 3.12 on Vercel. The Vercel build image currently does not provide Python 3.11.
 
 1. Create a persistent PostgreSQL database with a provider of your choice.
 2. Import this GitHub repository into Vercel and set these project environment variables for Production (and Preview if needed):
