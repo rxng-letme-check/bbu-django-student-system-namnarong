@@ -12,19 +12,24 @@ https://docs.djangoproject.com/en/4.2/ref/settings/
 
 from pathlib import Path
 from decouple import config, Csv
+from django.core.exceptions import ImproperlyConfigured
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+IS_VERCEL = config('VERCEL', default=False, cast=bool)
 
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/4.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = config('SECRET_KEY', default='django-insecure-jt%luhks(%f-u+rud531b)xdv^*^6e=1hiu6awz9^83aj9)5-&')
+DEVELOPMENT_SECRET_KEY = 'django-insecure-jt%luhks(%f-u+rud531b)xdv^*^6e=1hiu6awz9^83aj9)5-&'
+SECRET_KEY = config('SECRET_KEY', default=DEVELOPMENT_SECRET_KEY)
+if IS_VERCEL and SECRET_KEY == DEVELOPMENT_SECRET_KEY:
+    raise ImproperlyConfigured('Set a unique SECRET_KEY in the Vercel project environment variables.')
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = config('DEBUG', default=True, cast=bool)
+DEBUG = config('DEBUG', default=not IS_VERCEL, cast=bool)
 
 ALLOWED_HOSTS = list(config('ALLOWED_HOSTS', default='localhost,127.0.0.1,testserver,.onrender.com,bbu-django-student-system-demo.onrender.com', cast=Csv()))
 if '.onrender.com' not in ALLOWED_HOSTS:
@@ -32,6 +37,13 @@ if '.onrender.com' not in ALLOWED_HOSTS:
 RENDER_EXTERNAL_HOSTNAME = config('RENDER_EXTERNAL_HOSTNAME', default=None)
 if RENDER_EXTERNAL_HOSTNAME and RENDER_EXTERNAL_HOSTNAME not in ALLOWED_HOSTS:
     ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
+VERCEL_HOSTS = (
+    config('VERCEL_URL', default=''),
+    config('VERCEL_PROJECT_PRODUCTION_URL', default=''),
+)
+for vercel_host in VERCEL_HOSTS:
+    if vercel_host and vercel_host not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(vercel_host)
 
 # CSRF Trusted Origins for Django 4.0+ in Production (HTTPS)
 CSRF_TRUSTED_ORIGINS = list(config(
@@ -47,6 +59,10 @@ if RENDER_EXTERNAL_HOSTNAME:
     render_origin = f'https://{RENDER_EXTERNAL_HOSTNAME}'
     if render_origin not in CSRF_TRUSTED_ORIGINS:
         CSRF_TRUSTED_ORIGINS.append(render_origin)
+for vercel_host in VERCEL_HOSTS:
+    vercel_origin = f'https://{vercel_host}' if vercel_host else ''
+    if vercel_origin and vercel_origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(vercel_origin)
 
 
 # Application definition
@@ -116,16 +132,15 @@ DATABASES = {
 
 # Automatically configure database via DATABASE_URL if present (Render, Heroku, etc.)
 DATABASE_URL = config('DATABASE_URL', default=None)
+if IS_VERCEL and not DATABASE_URL:
+    raise ImproperlyConfigured('Set DATABASE_URL to a persistent PostgreSQL database in the Vercel project environment variables.')
 if DATABASE_URL:
-    try:
-        import dj_database_url
-        DATABASES['default'] = dj_database_url.parse(
-            DATABASE_URL,
-            conn_max_age=600,
-            conn_health_checks=True
-        )
-    except ImportError:
-        pass
+    import dj_database_url
+    DATABASES['default'] = dj_database_url.parse(
+        DATABASE_URL,
+        conn_max_age=600,
+        conn_health_checks=True
+    )
 
 
 # Password validation
@@ -195,9 +210,10 @@ LOGOUT_REDIRECT_URL = 'home'
 # These are configured via .env file for production/development differences
 
 # SSL/HTTPS Configuration
-SECURE_SSL_REDIRECT = config('SECURE_SSL_REDIRECT', default=False, cast=bool)
-SESSION_COOKIE_SECURE = config('SESSION_COOKIE_SECURE', default=False, cast=bool)
-CSRF_COOKIE_SECURE = config('CSRF_COOKIE_SECURE', default=False, cast=bool)
+SECURE_SSL_REDIRECT = config('SECURE_SSL_REDIRECT', default=IS_VERCEL, cast=bool)
+SESSION_COOKIE_SECURE = config('SESSION_COOKIE_SECURE', default=IS_VERCEL, cast=bool)
+CSRF_COOKIE_SECURE = config('CSRF_COOKIE_SECURE', default=IS_VERCEL, cast=bool)
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 # HSTS (HTTP Strict-Transport-Security)
 SECURE_HSTS_SECONDS = config('SECURE_HSTS_SECONDS', default=0, cast=int)

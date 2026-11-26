@@ -73,6 +73,24 @@ python manage.py runserver
 
 ចូលក្នុង `http://127.0.0.1:8000/admin/` ដោយប្រើ `admin` / `admin123456`
 
+## Deploying to Vercel
+
+This project includes a Vercel Python function at `api/index.py` and deployment settings in `vercel.json`.
+
+1. Create a persistent PostgreSQL database with a provider of your choice.
+2. Import this GitHub repository into Vercel and set these project environment variables for Production (and Preview if needed):
+   - `SECRET_KEY`: a unique, randomly generated secret.
+   - `DATABASE_URL`: the PostgreSQL connection URL from your database provider.
+   - `ALLOWED_HOSTS`: your Vercel hostname(s), comma-separated (for example, `my-app.vercel.app`).
+   - `CSRF_TRUSTED_ORIGINS`: full HTTPS origins, comma-separated (for example, `https://my-app.vercel.app`).
+   - `DEBUG`: `False`.
+3. Deploy. The configured build command collects static files and applies migrations to `DATABASE_URL`.
+4. Create an administrator account using Django's `createsuperuser` command against that same database.
+
+Vercel provides `VERCEL_URL` and `VERCEL_PROJECT_PRODUCTION_URL`; Django adds these hostnames to `ALLOWED_HOSTS` and the corresponding HTTPS origins to `CSRF_TRUSTED_ORIGINS`. Add any custom domain to the two environment variables above as well.
+
+Do not use the bundled SQLite database for production: Vercel function storage is ephemeral. Uploaded profile images under `media/` also need persistent object storage; they will not persist on Vercel's function filesystem.
+
 
 ---
 
